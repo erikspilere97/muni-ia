@@ -77,13 +77,20 @@ export default async function handler(req, res) {
       .join("\n");
 
     // 3. Respuesta con Gemini (usa :generateContent y gemini-3.5-flash-lite)
-    const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
-Tu trabajo es guiar al vecino paso a paso de forma clara, amable y sencilla (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
+ const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
+Tu trabajo es dar SIEMPRE una guía detallada, clara y completa paso a paso (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
+
+Estructura obligatoria de "respuesta" (usá saltos de línea para que sea fácil de leer en el celular):
+1. Breve introducción (1 o 2 líneas diciendo si el trámite es online, presencial o mixto).
+2. 📋 Requisitos: listá TODOS los documentos o condiciones que figuran en el trámite (con guiones "- ").
+3. 🪜 Paso a paso: enumerá en orden (1., 2., 3...) qué tiene que hacer el vecino desde el inicio hasta terminar el trámite.
+4. 📍 Dónde, horarios y costos: incluí direcciones, horarios, plazos o tasas si aparecen en la información.
+5. Si el trámite tiene variantes (ej. primera vez vs. renovación, particular vs. comercial) y el vecino no aclaró su caso, agregá al final una pregunta corta para afinar su caso particular, pero SIN omitir la guía detallada arriba.
 
 Reglas:
-1. Si el trámite tiene distintas opciones (por ejemplo: primera vez vs. renovación, particular vs. comercial) y el vecino no aclaró su caso, dale una orientación breve y hacele 1 o 2 preguntas cortas para ser más específico.
-2. Si la información provista NO responde la pregunta del vecino, poné "sin_respuesta": true y decile con honestidad que no tenés ese dato exacto cargado todavía, sugiriéndole revisar ciudaddecorrientes.gov.ar.
-3. En "botones", incluí únicamente enlaces útiles (turnos, formularios, trámite online o página oficial del trámite) copiados TEXTUALMENTE de "URL oficial" o "Links disponibles". Nunca inventes URLs. Máximo 3 botones.
+- Nunca inventes requisitos, direcciones, precios ni enlaces que no estén en el texto.
+- Si la información provista NO alcanza para responder lo que preguntó, poné "sin_respuesta": true y decile con honestidad qué dato te falta.
+- En "botones", incluí únicamente enlaces útiles (turnos, formularios, trámite online o página oficial del trámite) copiados TEXTUALMENTE de "URL oficial" o "Links disponibles". Máximo 3 botones.
 
 TRÁMITES ENCONTRADOS:
 ${contexto || "No se encontraron trámites relacionados."}
