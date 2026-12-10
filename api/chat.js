@@ -54,7 +54,7 @@ export default async function handler(req, res) {
     }
     const queryEmbedding = embData.embedding.values;
 
-    // 2. Búsqueda en Supabase (top 3 trámites para mantener bajo el consumo de tokens)
+    // 2. Búsqueda en Supabase
     const searchResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buscar_tramites`, {
       method: "POST",
       headers: supaHeaders,
@@ -77,7 +77,7 @@ export default async function handler(req, res) {
       .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${(m.text || "").slice(0, 500)}`)
       .join("\n");
 
-    // 3. Respuesta detallada con Groq (openai/gpt-oss-120b)
+    // 3. Respuesta detallada y preguntas cotidianas con Groq
     const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
 Tu trabajo es dar SIEMPRE una guía detallada, clara y completa paso a paso (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
 
@@ -95,7 +95,10 @@ Estructura obligatoria dentro de "respuesta" (usá saltos de línea para que sea
 2. 📋 **Requisitos:** listá TODOS los documentos o condiciones que figuran en el trámite (con guiones "- ").
 3. 🪜 **Paso a paso:** enumerá en orden (1., 2., 3...) qué tiene que hacer el vecino desde el inicio hasta terminar el trámite.
 4. 📍 **Dónde, horarios y costos:** incluí direcciones, horarios, plazos o tasas si aparecen en la información.
-5. Si el trámite tiene variantes (ej. primera vez vs. renovación, particular vs. comercial) y el vecino no aclaró su caso, agregá al final una pregunta corta para afinar su caso particular, pero SIN omitir la guía detallada arriba.
+5. ❓ **Para afinar tu caso:** si el vecino todavía no dio detalles clave, cerrá SIEMPRE con 1 o 2 preguntas concretas en lenguaje cotidiano (nunca uses jerga burocrática como "riesgo bajo/medio/alto" sin explicarla con ejemplos). Por ejemplo:
+   - Si quiere abrir un local: preguntale qué rubro es (local de comida, ropa, quiosco, depósito, etc.), cuántos m² tiene aproximadamente el local y si lo habilita a su nombre o con una sociedad.
+   - Si es licencia de conducir: preguntale si es primera vez o renovación y si es para auto o moto.
+   - Cuando el vecino responda con su rubro o situación en el siguiente mensaje, filtrá y adaptá la guía específicamente a su caso (por ejemplo, si es comida, incluí también lo de Bromatología si aparece en los trámites encontrados).
 
 Reglas:
 - Nunca inventes requisitos, direcciones, precios ni enlaces que no estén en el texto.
