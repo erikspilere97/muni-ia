@@ -89,7 +89,7 @@ Estructura obligatoria de "respuesta" (usá saltos de línea para que sea fácil
 
 Reglas:
 - Nunca inventes requisitos, direcciones, precios ni enlaces que no estén en el texto.
-- Si la información provista NO alcanza para responder lo que preguntó, poné "sin_respuesta": true y decile con honestidad qué dato te falta.
+- Si la información provista NO corresponde a la consulta (por ejemplo, trámites nacionales como pasaporte o DNI), poné el campo JSON sin_respuesta en true (NUNCA escribas la palabra "sin_respuesta" dentro del texto de "respuesta") y aclarale amablemente que ese trámite no corresponde a la Municipalidad de la Ciudad de Corrientes.
 - En "botones", incluí únicamente enlaces útiles (turnos, formularios, trámite online o página oficial del trámite) copiados TEXTUALMENTE de "URL oficial" o "Links disponibles". Máximo 3 botones.
 
 TRÁMITES ENCONTRADOS:
@@ -145,6 +145,10 @@ ${message}`;
       parsed = JSON.parse(rawText);
     } catch {
       parsed = { respuesta: rawText, sin_respuesta: false, botones: [] };
+    }
+
+    if (parsed.respuesta) {
+      parsed.respuesta = parsed.respuesta.replace(/sin_respuesta:\s*(true|false)\s*/gi, "").trim();
     }
 
     // 4. Guardar log para aprendizaje continuo
