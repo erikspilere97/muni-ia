@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Guía de Trámites - Ciudad de Corrientes</title>
+  <title>Guía de Trámites · Ciudad de Corrientes</title>
   <style>
     :root {
       --primary: #0f766e;
-      --primary-hover: #0d9488;
-      --glass-bg: rgba(255, 255, 255, 0.88);
-      --glass-border: rgba(255, 255, 255, 0.55);
+      --primary-glow: rgba(16, 185, 129, 0.35);
+      --glass-bg: rgba(255, 255, 255, 0.9);
+      --glass-dark: rgba(15, 23, 42, 0.45);
       --text-main: #0f172a;
       --text-muted: #475569;
     }
@@ -22,12 +22,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 20px;
       overflow: hidden;
-      background: #061816;
+      background: #051614;
     }
 
-    /* Fondo animado con fotos de Corrientes (Ken Burns + Crossfade) */
+    /* Fondo animado con 6 fotos de Corrientes y Esteros del Iberá */
     .bg-slider {
       position: fixed;
       inset: 0;
@@ -37,12 +37,12 @@
 
     .bg-slide {
       position: absolute;
-      inset: -4%;
+      inset: -5%;
       background-size: cover;
       background-position: center;
       opacity: 0;
-      transform: scale(1);
-      animation: slideFade 24s infinite ease-in-out;
+      will-change: transform, opacity;
+      animation: kenBurns 36s infinite ease-in-out;
     }
 
     .bg-slide:nth-child(1) {
@@ -50,19 +50,31 @@
       animation-delay: 0s;
     }
     .bg-slide:nth-child(2) {
-      background-image: url("https://upload.wikimedia.org/wikipedia/commons/e/e6/Costanera_de_Corrientes.jpg");
-      animation-delay: 8s;
+      background-image: url("https://upload.wikimedia.org/wikipedia/commons/a/a9/Paisaje_de_Esteros_del_Iber%C3%A1.jpg");
+      animation-delay: 6s;
     }
     .bg-slide:nth-child(3) {
+      background-image: url("https://upload.wikimedia.org/wikipedia/commons/e/e6/Costanera_de_Corrientes.jpg");
+      animation-delay: 12s;
+    }
+    .bg-slide:nth-child(4) {
+      background-image: url("https://upload.wikimedia.org/wikipedia/commons/5/50/Muelle_en_la_laguna_Iber%C3%A1_%28Colonia_Carlos_Pellegrini%29.jpg");
+      animation-delay: 18s;
+    }
+    .bg-slide:nth-child(5) {
       background-image: url("https://upload.wikimedia.org/wikipedia/commons/c/cc/Puente_General_Belgrano.jpg");
-      animation-delay: 16s;
+      animation-delay: 24s;
+    }
+    .bg-slide:nth-child(6) {
+      background-image: url("https://upload.wikimedia.org/wikipedia/commons/e/ec/Esteros_del_Iber%C3%A1_-_Argentina_16.jpg");
+      animation-delay: 30s;
     }
 
-    @keyframes slideFade {
-      0%   { opacity: 0; transform: scale(1); }
-      8%   { opacity: 1; }
-      33%  { opacity: 1; transform: scale(1.07); }
-      41%  { opacity: 0; transform: scale(1.09); }
+    @keyframes kenBurns {
+      0%   { opacity: 0; transform: scale(1) translate3d(0, 0, 0); }
+      5%   { opacity: 1; }
+      17%  { opacity: 1; transform: scale(1.06) translate3d(-1%, -0.5%, 0); }
+      22%  { opacity: 0; transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
       100% { opacity: 0; }
     }
 
@@ -70,56 +82,104 @@
       position: fixed;
       inset: 0;
       z-index: -1;
-      background: linear-gradient(135deg, rgba(6, 36, 33, 0.72), rgba(15, 23, 42, 0.78));
-      backdrop-filter: blur(3px);
+      background: radial-gradient(circle at center, rgba(6, 36, 33, 0.55) 0%, rgba(4, 15, 22, 0.82) 100%);
+      backdrop-filter: blur(2px);
     }
 
-    /* Contenedor central minimalista */
-    .app {
+    /* Contenedor principal con transición fluida Landing -> Chat */
+    .stage {
       width: 100%;
       max-width: 720px;
-      height: min(88dvh, 780px);
-      background: var(--glass-bg);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid var(--glass-border);
-      border-radius: 24px;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.38);
+      align-items: center;
+      transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Título minimalista solo visible en Landing */
+    .hero {
+      text-align: center;
+      color: #fff;
+      margin-bottom: 22px;
+      transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.5rem, 3.5vw, 2.15rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+    .hero p {
+      margin: 8px 0 0;
+      font-size: 0.95rem;
+      color: rgba(255, 255, 255, 0.82);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .stage.chat-open .hero {
+      opacity: 0;
+      height: 0;
+      margin: 0;
       overflow: hidden;
-      animation: appEnter 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      transform: translateY(-12px);
     }
 
-    @keyframes appEnter {
-      from { opacity: 0; transform: translateY(18px) scale(0.98); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
+    /* Tarjeta adaptable: barrita en landing -> ventana completa al preguntar */
+    .app {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      height: 64px;
     }
 
-    /* Header + Barra de contacto oficial */
+    .stage.chat-open .app {
+      height: min(84dvh, 760px);
+      background: var(--glass-bg);
+      border-color: rgba(255, 255, 255, 0.65);
+      border-radius: 24px;
+    }
+
+    /* Header dentro del chat desplegado */
     header {
-      padding: 16px 20px 12px;
-      background: rgba(255, 255, 255, 0.72);
+      display: none;
+      padding: 14px 20px;
+      background: rgba(255, 255, 255, 0.78);
       border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+      animation: fadeUp 0.4s ease;
     }
+    .stage.chat-open header { display: block; }
 
-    .brand {
+    .header-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
     .brand-title {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
     }
 
     .pulse-dot {
-      width: 10px;
-      height: 10px;
+      width: 9px;
+      height: 9px;
       border-radius: 50%;
       background: #10b981;
       box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
@@ -132,76 +192,60 @@
       100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
     }
 
-    header h1 {
+    header h2 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 0.98rem;
       font-weight: 700;
       color: var(--text-main);
-      letter-spacing: -0.01em;
     }
 
-    .muni-link {
-      font-size: 0.78rem;
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      font-size: 0.76rem;
       font-weight: 600;
-      color: var(--primary);
-      text-decoration: none;
-      background: rgba(15, 118, 110, 0.1);
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.05);
+      border: none;
       padding: 5px 11px;
       border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
       transition: all 0.2s ease;
     }
-    .muni-link:hover {
+    .btn-ghost:hover {
       background: var(--primary);
       color: #fff;
-      transform: translateY(-1px);
     }
 
-    .contact-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .contact-pill {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      text-decoration: none;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid rgba(15, 23, 42, 0.09);
-      padding: 4px 10px;
-      border-radius: 999px;
-      transition: all 0.2s ease;
-    }
-    .contact-pill:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-      transform: translateY(-1px);
-    }
-
-    /* Área de chat */
+    /* Área de conversación */
     .chat {
+      display: none;
       flex: 1;
       overflow-y: auto;
       padding: 18px 20px;
-      display: flex;
       flex-direction: column;
       gap: 14px;
       scroll-behavior: smooth;
     }
+    .stage.chat-open .chat { display: flex; }
 
     .msg {
-      max-width: 85%;
+      max-width: 86%;
       padding: 12px 16px;
       border-radius: 18px;
-      line-height: 1.5;
+      line-height: 1.52;
       font-size: 0.94rem;
       white-space: pre-wrap;
-      animation: msgIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: msgIn 0.38s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     @keyframes msgIn {
-      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
       to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
@@ -210,23 +254,23 @@
       background: linear-gradient(135deg, #0f766e, #0d9488);
       color: #fff;
       border-bottom-right-radius: 5px;
-      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.22);
+      box-shadow: 0 6px 18px rgba(15, 118, 110, 0.24);
     }
 
     .bot {
       align-self: flex-start;
-      background: rgba(255, 255, 255, 0.94);
+      background: #fff;
       color: var(--text-main);
       border: 1px solid rgba(15, 23, 42, 0.06);
       border-bottom-left-radius: 5px;
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
     }
 
-    /* Indicador animado de escritura */
+    /* Indicador de escritura animado */
     .typing {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       padding: 14px 18px;
     }
     .typing span {
@@ -234,14 +278,13 @@
       height: 7px;
       background: var(--primary);
       border-radius: 50%;
-      opacity: 0.4;
       animation: bounce 1.2s infinite ease-in-out;
     }
-    .typing span:nth-child(2) { animation-delay: 0.15s; }
-    .typing span:nth-child(3) { animation-delay: 0.3s; }
+    .typing span:nth-child(2) { animation-delay: 0.16s; }
+    .typing span:nth-child(3) { animation-delay: 0.32s; }
 
     @keyframes bounce {
-      0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.3; }
       40% { transform: translateY(-6px); opacity: 1; }
     }
 
@@ -252,7 +295,6 @@
       gap: 8px;
       margin-top: 12px;
     }
-
     .btn-link {
       display: inline-flex;
       align-items: center;
@@ -264,13 +306,13 @@
       border-radius: 10px;
       font-size: 0.83rem;
       font-weight: 600;
-      transition: all 0.2s ease;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
       box-shadow: 0 4px 10px rgba(15, 118, 110, 0.18);
     }
     .btn-link:hover {
-      background: var(--primary-hover);
+      background: #0d9488;
       transform: translateY(-2px);
-      box-shadow: 0 6px 14px rgba(15, 118, 110, 0.28);
+      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.3);
     }
 
     .fb {
@@ -288,75 +330,98 @@
       padding: 3px 9px;
       cursor: pointer;
       font-size: 0.82rem;
-      transition: transform 0.15s ease, background 0.15s ease;
+      transition: transform 0.15s ease;
     }
-    .fb button:hover:not(:disabled) { transform: scale(1.1); }
+    .fb button:hover:not(:disabled) { transform: scale(1.12); }
     .fb button.active { background: #ccfbf1; border-color: var(--primary); }
 
-    /* Chips sugeridos */
-    .sugerencias {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 7px;
-      padding: 0 20px 10px;
-    }
-    .chip {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid rgba(15, 23, 42, 0.1);
-      border-radius: 999px;
-      padding: 6px 13px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      color: #334155;
-      transition: all 0.2s ease;
-    }
-    .chip:hover {
-      border-color: var(--primary);
-      color: var(--primary);
-      transform: translateY(-1px);
-    }
-
-    /* Caja de texto */
+    /* Barrita de entrada */
     form {
       display: flex;
+      align-items: center;
       gap: 8px;
-      padding: 12px 16px;
-      background: rgba(255, 255, 255, 0.82);
+      padding: 8px 10px 8px 20px;
+      height: 64px;
+      background: transparent;
+      transition: background 0.35s ease;
+    }
+
+    .stage.chat-open form {
+      background: rgba(255, 255, 255, 0.88);
       border-top: 1px solid rgba(15, 23, 42, 0.07);
     }
+
     input {
       flex: 1;
-      padding: 12px 15px;
-      border: 1px solid rgba(15, 23, 42, 0.12);
-      border-radius: 14px;
-      font-size: 0.94rem;
-      background: #fff;
-      outline: none;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    input:focus {
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
-    }
-    button.send {
-      background: var(--primary);
-      color: #fff;
       border: none;
-      border-radius: 14px;
-      padding: 0 20px;
-      font-weight: 600;
+      background: transparent;
+      font-size: 0.98rem;
+      color: #fff;
+      outline: none;
+      min-width: 0;
+    }
+    input::placeholder {
+      color: rgba(255, 255, 255, 0.65);
+      font-weight: 400;
+    }
+
+    .stage.chat-open input {
+      color: var(--text-main);
+    }
+    .stage.chat-open input::placeholder {
+      color: #94a3b8;
+    }
+
+    button.send {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: none;
+      background: #10b981;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
-      transition: all 0.2s ease;
+      flex-shrink: 0;
+      transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      box-shadow: 0 4px 16px var(--primary-glow);
     }
     button.send:hover:not(:disabled) {
-      background: var(--primary-hover);
-      transform: translateY(-1px);
+      background: #0d9488;
+      transform: scale(1.06);
     }
     button.send:disabled { opacity: 0.5; cursor: default; }
 
+    /* Barra inferior discreta con web y teléfonos oficiales */
+    .footer-links {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      animation: fadeUp 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pill {
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.88);
+      text-decoration: none;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: all 0.2s ease;
+    }
+    .pill:hover {
+      background: rgba(255, 255, 255, 0.24);
+      transform: translateY(-2px);
+    }
+
     @media (max-width: 640px) {
-      body { padding: 0; }
-      .app { height: 100dvh; border-radius: 0; border: none; }
+      body { padding: 12px; }
+      .stage.chat-open .app { height: 88dvh; border-radius: 20px; }
     }
   </style>
 </head>
@@ -365,50 +430,106 @@
     <div class="bg-slide"></div>
     <div class="bg-slide"></div>
     <div class="bg-slide"></div>
+    <div class="bg-slide"></div>
+    <div class="bg-slide"></div>
+    <div class="bg-slide"></div>
   </div>
   <div class="bg-overlay"></div>
 
-  <div class="app">
-    <header>
-      <div class="brand">
-        <div class="brand-title">
-          <span class="pulse-dot"></span>
-          <h1>Guía de Trámites · Corrientes</h1>
+  <div class="stage" id="stage">
+    <div class="hero">
+      <h1>Trámites · Ciudad de Corrientes</h1>
+      <p>Preguntá cualquier trámite municipal y recibí la guía paso a paso</p>
+    </div>
+
+    <div class="app">
+      <header>
+        <div class="header-top">
+          <div class="brand-title">
+            <span class="pulse-dot"></span>
+            <h2>Asistente Municipal · Corrientes</h2>
+          </div>
+          <div class="header-actions">
+            <a class="btn-ghost" href="https://ciudaddecorrientes.gov.ar/" target="_blank" rel="noopener noreferrer">Web oficial ↗</a>
+            <button class="btn-ghost" id="resetBtn" type="button">Nueva consulta</button>
+          </div>
         </div>
-        <a class="muni-link" href="https://ciudaddecorrientes.gov.ar/" target="_blank" rel="noopener noreferrer">
-          Web oficial ↗
-        </a>
-      </div>
-      <div class="contact-bar">
-        <a class="contact-pill" href="tel:147">📞 147 (24 hs gratis)</a>
-        <a class="contact-pill" href="tel:080055556864">📞 0800-5555-6864</a>
-        <a class="contact-pill" href="https://wa.me/5493794341768" target="_blank" rel="noopener noreferrer">💬 MuniBot 379 434-1768</a>
-      </div>
-    </header>
+      </header>
 
-    <div class="chat" id="chat">
-      <div class="msg bot">¡Hola! Contame qué trámite necesitás hacer en la Municipalidad de Corrientes y te armo la guía paso a paso con requisitos y enlaces directos.</div>
+      <div class="chat" id="chat"></div>
+
+      <form id="form">
+        <input id="input" type="text" placeholder="" autocomplete="off" required />
+        <button class="send" id="send" type="submit" aria-label="Enviar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </form>
     </div>
 
-    <div class="sugerencias" id="sugerencias">
-      <button class="chip" type="button">¿Cómo renuevo la licencia de conducir?</button>
-      <button class="chip" type="button">¿Cómo pido un libre deuda automotor?</button>
-      <button class="chip" type="button">¿Qué necesito para habilitar un comercio?</button>
+    <div class="footer-links">
+      <a class="pill" href="https://ciudaddecorrientes.gov.ar/" target="_blank" rel="noopener noreferrer">🌐 ciudaddecorrientes.gov.ar</a>
+      <a class="pill" href="tel:147">📞 147 (24 hs gratis)</a>
+      <a class="pill" href="tel:080055556864">📞 0800-5555-6864</a>
+      <a class="pill" href="https://wa.me/5493794341768" target="_blank" rel="noopener noreferrer">💬 MuniBot 379 434-1768</a>
     </div>
-
-    <form id="form">
-      <input id="input" type="text" placeholder="Escribí tu consulta acá..." autocomplete="off" required />
-      <button class="send" id="send" type="submit">Enviar</button>
-    </form>
   </div>
 
   <script>
+    const stage = document.getElementById("stage");
     const chat = document.getElementById("chat");
     const form = document.getElementById("form");
     const input = document.getElementById("input");
     const sendBtn = document.getElementById("send");
-    const sugerencias = document.getElementById("sugerencias");
+    const resetBtn = document.getElementById("resetBtn");
     const history = [];
+
+    // Efecto tipeo en el placeholder inicial
+    const ejemplos = [
+      "¿Cómo renuevo la licencia de conducir?",
+      "¿Cómo pido un libre deuda automotor?",
+      "¿Qué necesito para habilitar un comercio?",
+      "¿Cómo saco el carnet de manipulación de alimentos?",
+      "¿Dónde consulto o pago una multa?"
+    ];
+    let ejIdx = 0, charIdx = 0, borrando = false, tipeoActivo = true;
+
+    function animarPlaceholder() {
+      if (!tipeoActivo || document.activeElement === input || input.value.length > 0) {
+        setTimeout(animarPlaceholder, 400);
+        return;
+      }
+      const actual = ejemplos[ejIdx];
+      if (!borrando) {
+        input.placeholder = actual.slice(0, ++charIdx) + "|";
+        if (charIdx === actual.length) {
+          borrando = true;
+          setTimeout(animarPlaceholder, 1800);
+          return;
+        }
+        setTimeout(animarPlaceholder, 48);
+      } else {
+        input.placeholder = actual.slice(0, --charIdx) + (charIdx > 0 ? "|" : "");
+        if (charIdx === 0) {
+          borrando = false;
+          ejIdx = (ejIdx + 1) % ejemplos.length;
+          setTimeout(animarPlaceholder, 350);
+          return;
+        }
+        setTimeout(animarPlaceholder, 24);
+      }
+    }
+    animarPlaceholder();
+
+    input.addEventListener("focus", () => {
+      if (stage.classList.contains("chat-open")) {
+        input.placeholder = "Escribí otra consulta...";
+      } else if (!input.value) {
+        input.placeholder = "Escribí tu consulta acá...";
+      }
+    });
 
     function formatSafe(text) {
       const escaped = text
@@ -473,7 +594,12 @@
     }
 
     async function enviar(texto) {
-      sugerencias.style.display = "none";
+      if (!stage.classList.contains("chat-open")) {
+        stage.classList.add("chat-open");
+        tipeoActivo = false;
+        input.placeholder = "Escribí otra consulta...";
+      }
+
       addMsg("user", texto);
       input.value = "";
       sendBtn.disabled = true;
@@ -511,8 +637,14 @@
       if (texto) enviar(texto);
     });
 
-    document.querySelectorAll(".chip").forEach((c) => {
-      c.addEventListener("click", () => enviar(c.textContent));
+    resetBtn.addEventListener("click", () => {
+      history.length = 0;
+      chat.innerHTML = "";
+      stage.classList.remove("chat-open");
+      tipeoActivo = true;
+      charIdx = 0;
+      borrando = false;
+      input.value = "";
     });
   </script>
 </body>
