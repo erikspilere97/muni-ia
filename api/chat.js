@@ -34,9 +34,9 @@ export default async function handler(req, res) {
       .concat(message)
       .join(" ");
 
-    // 1. Embedding
+    // 1. Embedding (usa :embedContent)
     const embResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${GEMINI_API_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${m.text}`)
       .join("\n");
 
-    // 3. Respuesta con Gemini
+    // 3. Respuesta con Gemini (usa :generateContent y gemini-3.5-flash-lite)
     const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
 Tu trabajo es guiar al vecino paso a paso de forma clara, amable y sencilla (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
 
@@ -95,7 +95,7 @@ PREGUNTA ACTUAL DEL VECINO:
 ${message}`;
 
     const chatResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -140,7 +140,7 @@ ${message}`;
       parsed = { respuesta: rawText, sin_respuesta: false, botones: [] };
     }
 
-    // 4. Guardar log (si falla no frena la respuesta al vecino)
+    // 4. Guardar log
     let logId = null;
     try {
       const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
