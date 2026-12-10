@@ -34,7 +34,7 @@ export default async function handler(req, res) {
       .concat(message)
       .join(" ");
 
-    // 1. Embedding (usa :embedContent)
+    // 1. Embedding
     const embResp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${GEMINI_API_KEY}`,
       {
@@ -76,8 +76,8 @@ export default async function handler(req, res) {
       .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${m.text}`)
       .join("\n");
 
-    // 3. Respuesta con Gemini (usa :generateContent y gemini-3.5-flash-lite)
- const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
+    // 3. Respuesta detallada con Gemini
+    const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
 Tu trabajo es dar SIEMPRE una guía detallada, clara y completa paso a paso (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
 
 Estructura obligatoria de "respuesta" (usá saltos de línea para que sea fácil de leer en el celular):
@@ -147,7 +147,7 @@ ${message}`;
       parsed = { respuesta: rawText, sin_respuesta: false, botones: [] };
     }
 
-    // 4. Guardar log
+    // 4. Guardar log para aprendizaje continuo
     let logId = null;
     try {
       const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
@@ -164,10 +164,30 @@ ${message}`;
       if (Array.isArray(logData) && logData[0]) logId = logData[0].id;
     } catch {}
 
+    // 5. Filtrar enlaces rotos (404 / 410) de la web municipal
+    const botonesBrutos = Array.isArray(parsed.botones) ? parsed.botones.slice(0, 3) : [];
+    const botonesValidos = (
+      await Promise.all(
+        botonesBrutos.map(async (b) => {
+          if (!b?.url || !b.url.startsWith("http")) return null;
+          try {
+            const check = await fetch(b.url, {
+              method: "HEAD",
+              signal: AbortSignal.timeout(2500),
+            });
+            if (check.status === 404 || check.status === 410) return null;
+            return b;
+          } catch {
+            return b;
+          }
+        })
+      )
+    ).filter(Boolean);
+
     return res.status(200).json({
       id: logId,
       respuesta: parsed.respuesta || "No pude procesar tu consulta. Probá reformularla.",
-      botones: Array.isArray(parsed.botones) ? parsed.botones.slice(0, 3) : [],
+      botones: botonesValidos,
     });
   } catch (err) {
     return res.status(500).json({ error: `Error inesperado: ${err.message}` });
