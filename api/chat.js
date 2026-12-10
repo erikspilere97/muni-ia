@@ -54,11 +54,11 @@ export default async function handler(req, res) {
     }
     const queryEmbedding = embData.embedding.values;
 
-    // 2. Búsqueda en Supabase
+    // 2. Búsqueda en Supabase (top 3 trámites para mantener bajo el consumo de tokens)
     const searchResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buscar_tramites`, {
       method: "POST",
       headers: supaHeaders,
-      body: JSON.stringify({ query_embedding: queryEmbedding, match_count: 4 }),
+      body: JSON.stringify({ query_embedding: queryEmbedding, match_count: 3 }),
     });
     const tramites = await searchResp.json();
     if (!searchResp.ok) {
@@ -68,16 +68,16 @@ export default async function handler(req, res) {
     const contexto = (Array.isArray(tramites) ? tramites : [])
       .map(
         (t, i) =>
-          `--- TRÁMITE ${i + 1}: ${t.titulo} (${t.categoria}) ---\nURL oficial: ${t.url}\nLinks disponibles: ${JSON.stringify(t.links_accion || [])}\nContenido:\n${t.contenido}`
+          `--- TRÁMITE ${i + 1}: ${t.titulo} (${t.categoria}) ---\nURL oficial: ${t.url}\nLinks disponibles: ${JSON.stringify(t.links_accion || [])}\nContenido:\n${(t.contenido || "").slice(0, 3200)}`
       )
       .join("\n\n");
 
     const historialTexto = history
-      .slice(-6)
-      .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${m.text}`)
+      .slice(-4)
+      .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${(m.text || "").slice(0, 500)}`)
       .join("\n");
 
-    // 3. Respuesta detallada con Groq (Llama 3.3 70B)
+    // 3. Respuesta detallada con Groq (openai/gpt-oss-120b)
     const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
 Tu trabajo es dar SIEMPRE una guía detallada, clara y completa paso a paso (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
 
