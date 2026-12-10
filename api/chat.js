@@ -9,12 +9,13 @@ export default async function handler(req, res) {
   }
 
   const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+  const GROQ_API_KEY = process.env.GROQ_API_KEY;
   const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
   const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
-  if (!GEMINI_API_KEY || !SUPABASE_URL || !SUPABASE_KEY) {
+  if (!GEMINI_API_KEY || !GROQ_API_KEY || !SUPABASE_URL || !SUPABASE_KEY) {
     return res.status(500).json({
-      error: `Faltan variables en Vercel: GEMINI=${Boolean(GEMINI_API_KEY)}, URL=${Boolean(SUPABASE_URL)}, KEY=${Boolean(SUPABASE_KEY)}`
+      error: `Faltan variables en Vercel: GEMINI=${Boolean(GEMINI_API_KEY)}, GROQ=${Boolean(GROQ_API_KEY)}, URL=${Boolean(SUPABASE_URL)}, KEY=${Boolean(SUPABASE_KEY)}`
     });
   }
 
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
       .concat(message)
       .join(" ");
 
-    // 1. Embedding
+    // 1. Embedding con Gemini (buscador)
     const embResp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${GEMINI_API_KEY}`,
       {
@@ -76,71 +77,61 @@ export default async function handler(req, res) {
       .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${m.text}`)
       .join("\n");
 
-    // 3. Respuesta detallada con Gemini
+    // 3. Respuesta detallada con Groq (Llama 3.3 70B)
     const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
 Tu trabajo es dar SIEMPRE una guía detallada, clara y completa paso a paso (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
 
-Estructura obligatoria de "respuesta" (usá saltos de línea para que sea fácil de leer en el celular):
+Respondé SIEMPRE en formato JSON válido con exactamente esta estructura:
+{
+  "respuesta": "texto de la guía...",
+  "sin_respuesta": false,
+  "botones": [
+    { "label": "Texto corto del botón", "url": "https://..." }
+  ]
+}
+
+Estructura obligatoria dentro de "respuesta" (usá saltos de línea para que sea fácil de leer en el celular):
 1. Breve introducción (1 o 2 líneas diciendo si el trámite es online, presencial o mixto).
-2. 📋 Requisitos: listá TODOS los documentos o condiciones que figuran en el trámite (con guiones "- ").
-3. 🪜 Paso a paso: enumerá en orden (1., 2., 3...) qué tiene que hacer el vecino desde el inicio hasta terminar el trámite.
-4. 📍 Dónde, horarios y costos: incluí direcciones, horarios, plazos o tasas si aparecen en la información.
+2. 📋 **Requisitos:** listá TODOS los documentos o condiciones que figuran en el trámite (con guiones "- ").
+3. 🪜 **Paso a paso:** enumerá en orden (1., 2., 3...) qué tiene que hacer el vecino desde el inicio hasta terminar el trámite.
+4. 📍 **Dónde, horarios y costos:** incluí direcciones, horarios, plazos o tasas si aparecen en la información.
 5. Si el trámite tiene variantes (ej. primera vez vs. renovación, particular vs. comercial) y el vecino no aclaró su caso, agregá al final una pregunta corta para afinar su caso particular, pero SIN omitir la guía detallada arriba.
 
 Reglas:
 - Nunca inventes requisitos, direcciones, precios ni enlaces que no estén en el texto.
 - Si el enlace de turno lleva al Turnero general, indicá claramente en el paso a paso qué sección y opción de la lista tiene que elegir el vecino al abrirlo (según el área del trámite).
-- Si la información provista NO corresponde a la consulta (por ejemplo, trámites nacionales como pasaporte o DNI), poné el campo JSON sin_respuesta en true (NUNCA escribas la palabra "sin_respuesta" dentro del texto de "respuesta") y aclarale amablemente que ese trámite no corresponde a la Municipalidad de la Ciudad de Corrientes.
+- Si la información provista NO corresponde a la consulta (por ejemplo, trámites nacionales como pasaporte o DNI), poné el campo JSON "sin_respuesta": true (NUNCA escribas la palabra "sin_respuesta" dentro del texto de "respuesta") y aclarale amablemente que ese trámite no corresponde a la Municipalidad de la Ciudad de Corrientes.
 - En "botones", incluí únicamente enlaces útiles (turnos, formularios, trámite online o página oficial del trámite) copiados TEXTUALMENTE de "URL oficial" o "Links disponibles". Máximo 3 botones.
 
 TRÁMITES ENCONTRADOS:
 ${contexto || "No se encontraron trámites relacionados."}
 
 HISTORIAL RECIENTE:
-${historialTexto || "Inicio de conversación."}
+${historialTexto || "Inicio de conversación."}`;
 
-PREGUNTA ACTUAL DEL VECINO:
-${message}`;
-
-    const chatResp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: promptSistema }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                respuesta: { type: "STRING" },
-                sin_respuesta: { type: "BOOLEAN" },
-                botones: {
-                  type: "ARRAY",
-                  items: {
-                    type: "OBJECT",
-                    properties: {
-                      label: { type: "STRING" },
-                      url: { type: "STRING" },
-                    },
-                    required: ["label", "url"],
-                  },
-                },
-              },
-              required: ["respuesta", "sin_respuesta", "botones"],
-            },
-          },
-        }),
-      }
-    );
+    const chatResp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${GROQ_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: promptSistema },
+          { role: "user", content: message },
+        ],
+      }),
+    });
 
     const chatData = await chatResp.json();
     if (!chatResp.ok) {
-      return res.status(500).json({ error: `Error Gemini Chat (${chatResp.status}): ${JSON.stringify(chatData)}` });
+      return res.status(500).json({ error: `Error Groq (${chatResp.status}): ${JSON.stringify(chatData)}` });
     }
 
-    const rawText = chatData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const rawText = chatData?.choices?.[0]?.message?.content || "{}";
     let parsed;
     try {
       parsed = JSON.parse(rawText);
