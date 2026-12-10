@@ -68,16 +68,16 @@ export default async function handler(req, res) {
     const contexto = (Array.isArray(tramites) ? tramites : [])
       .map(
         (t, i) =>
-          `--- TRÁMITE ${i + 1}: ${t.titulo} (${t.categoria}) ---\nURL oficial: ${t.url}\nLinks disponibles: ${JSON.stringify(t.links_accion || [])}\nContenido:\n${(t.contenido || "").slice(0, 3200)}`
+          `--- TRÁMITE ${i + 1}: ${t.titulo} (${t.categoria}) ---\nURL oficial: ${t.url}\nLinks disponibles: ${JSON.stringify(t.links_accion || [])}\nContenido:\n${(t.contenido || "").slice(0, 2200)}`
       )
       .join("\n\n");
 
     const historialTexto = history
-      .slice(-6)
-      .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${(m.text || "").slice(0, 400)}`)
+      .slice(-4)
+      .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${(m.text || "").slice(0, 250)}`)
       .join("\n");
 
-    // 3. Flujo guiado interactivo con Groq
+    // 3. Flujo guiado interactivo con Groq + respaldo automático de modelos
     const promptSistema = [
       "Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.",
       "Tu trabajo es guiar al vecino de forma conversacional, clara y amable (voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.",
@@ -114,24 +114,31 @@ export default async function handler(req, res) {
       historialTexto || "Inicio de conversación."
     ].join("\n");
 
-    const chatResp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        temperature: 0.2,
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: promptSistema },
-          { role: "user", content: message },
-        ],
-      }),
-    });
+    const modelos = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
+    let chatResp, chatData;
 
-    const chatData = await chatResp.json();
+    for (const modelo of modelos) {
+      chatResp = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${GROQ_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: modelo,
+          temperature: 0.2,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: promptSistema },
+            { role: "user", content: message },
+          ],
+        }),
+      });
+      chatData = await chatResp.json();
+      if (chatResp.ok) break;
+      if (chatResp.status !== 429 && chatResp.status !== 413) break;
+    }
+
     if (!chatResp.ok) {
       return res.status(500).json({ error: `Error Groq (${chatResp.status}): ${JSON.stringify(chatData)}` });
     }
