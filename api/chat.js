@@ -12,6 +12,12 @@ export default async function handler(req, res) {
   const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
   const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
+  if (!GEMINI_API_KEY || !SUPABASE_URL || !SUPABASE_KEY) {
+    return res.status(500).json({
+      error: `Faltan variables en Vercel: GEMINI=${Boolean(GEMINI_API_KEY)}, URL=${Boolean(SUPABASE_URL)}, KEY=${Boolean(SUPABASE_KEY)}`
+    });
+  }
+
   const supaHeaders = {
     apikey: SUPABASE_KEY,
     "Content-Type": "application/json",
@@ -21,7 +27,6 @@ export default async function handler(req, res) {
   }
 
   try {
-    // 1. Combinamos últimas preguntas del usuario para mantener contexto al buscar
     const ultimosMensajes = history
       .filter((m) => m.role === "user")
       .slice(-2)
@@ -29,7 +34,7 @@ export default async function handler(req, res) {
       .concat(message)
       .join(" ");
 
-    // 2. Generar embedding de la consulta
+    // 1. Embedding
     const embResp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key=${GEMINI_API_KEY}`,
       {
@@ -43,15 +48,21 @@ export default async function handler(req, res) {
       }
     );
     const embData = await embResp.json();
+    if (!embResp.ok || !embData?.embedding?.values) {
+      return res.status(500).json({ error: `Error Embedding (${embResp.status}): ${JSON.stringify(embData)}` });
+    }
     const queryEmbedding = embData.embedding.values;
 
-    // 3. Buscar los 4 trámites más parecidos en Supabase
+    // 2. Búsqueda en Supabase
     const searchResp = await fetch(`${SUPABASE_URL}/rest/v1/rpc/buscar_tramites`, {
       method: "POST",
       headers: supaHeaders,
       body: JSON.stringify({ query_embedding: queryEmbedding, match_count: 4 }),
     });
     const tramites = await searchResp.json();
+    if (!searchResp.ok) {
+      return res.status(500).json({ error: `Error Supabase (${searchResp.status}): ${JSON.stringify(tramites)}` });
+    }
 
     const contexto = (Array.isArray(tramites) ? tramites : [])
       .map(
@@ -65,7 +76,7 @@ export default async function handler(req, res) {
       .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${m.text}`)
       .join("\n");
 
-    // 4. Consultar a Gemini con respuesta estructurada en JSON
+    // 3. Respuesta con Gemini
     const promptSistema = `Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.
 Tu trabajo es guiar al vecino paso a paso de forma clara, amable y sencilla (usando voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.
 
@@ -117,22 +128,34 @@ ${message}`;
     );
 
     const chatData = await chatResp.json();
-    const rawText = chatData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    const parsed = JSON.parse(rawText);
+    if (!chatResp.ok) {
+      return res.status(500).json({ error: `Error Gemini Chat (${chatResp.status}): ${JSON.stringify(chatData)}` });
+    }
 
-    // 5. Guardar en consultas_log para aprendizaje y mejora continua
-    const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
-      method: "POST",
-      headers: { ...supaHeaders, Prefer: "return=representation" },
-      body: JSON.stringify({
-        pregunta: message,
-        respuesta: parsed.respuesta || "",
-        tramites_usados: (Array.isArray(tramites) ? tramites : []).map((t) => t.titulo),
-        sin_respuesta: Boolean(parsed.sin_respuesta),
-      }),
-    });
-    const logData = await logResp.json();
-    const logId = Array.isArray(logData) && logData[0] ? logData[0].id : null;
+    const rawText = chatData?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = { respuesta: rawText, sin_respuesta: false, botones: [] };
+    }
+
+    // 4. Guardar log (si falla no frena la respuesta al vecino)
+    let logId = null;
+    try {
+      const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
+        method: "POST",
+        headers: { ...supaHeaders, Prefer: "return=representation" },
+        body: JSON.stringify({
+          pregunta: message,
+          respuesta: parsed.respuesta || "",
+          tramites_usados: (Array.isArray(tramites) ? tramites : []).map((t) => t.titulo),
+          sin_respuesta: Boolean(parsed.sin_respuesta),
+        }),
+      });
+      const logData = await logResp.json();
+      if (Array.isArray(logData) && logData[0]) logId = logData[0].id;
+    } catch {}
 
     return res.status(200).json({
       id: logId,
@@ -140,7 +163,6 @@ ${message}`;
       botones: Array.isArray(parsed.botones) ? parsed.botones.slice(0, 3) : [],
     });
   } catch (err) {
-    console.error(err);
-    return res.status(500).json({ error: "Error interno al consultar el asistente." });
+    return res.status(500).json({ error: `Error inesperado: ${err.message}` });
   }
 }
