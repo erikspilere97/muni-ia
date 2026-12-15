@@ -4,9 +4,11 @@ import urllib.parse
 import requests
 from bs4 import BeautifulSoup
 
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
-SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/").replace("/rest/v1", "")
-SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
+SUPABASE_URL = os.environ["SUPABASE_URL"].strip().rstrip("/").replace("/rest/v1", "")
+if not SUPABASE_URL.startswith("http"):
+    SUPABASE_URL = f"https://{SUPABASE_URL}"
+SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"].strip()
 
 BASE_URL = "https://ciudaddecorrientes.gov.ar"
 HEADERS = {"User-Agent": "Mozilla/5.0"}
@@ -30,6 +32,15 @@ def obtener_existentes():
     resp = requests.get(endpoint, headers=supa_headers(), timeout=20)
     resp.raise_for_status()
     return {row["url"]: row["contenido"] for row in resp.json()}
+
+def limpiar_cache():
+    try:
+        endpoint = f"{SUPABASE_URL}/rest/v1/cache_chat?clave=neq.__none__"
+        resp = requests.delete(endpoint, headers=supa_headers(), timeout=20)
+        if resp.ok:
+            print("Caché (cache_chat) limpiado para regenerar respuestas actualizadas.")
+    except Exception as e:
+        print(f"No se pudo limpiar cache_chat: {e}")
 
 def obtener_soup(url):
     resp = requests.get(url, headers=HEADERS, timeout=20)
@@ -155,6 +166,8 @@ def main():
             print(f"[{i}/{len(urls)}] Error en {url}: {e}")
 
     print(f"Resumen: {actualizados} actualizados/nuevos, {sin_cambios} sin cambios.")
+    if actualizados > 0:
+        limpiar_cache()
 
 if __name__ == "__main__":
     main()
