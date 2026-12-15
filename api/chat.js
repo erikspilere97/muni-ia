@@ -15,7 +15,7 @@ export default async function handler(req, res) {
 
   if (!GEMINI_API_KEY || !GROQ_API_KEY || !SUPABASE_URL || !SUPABASE_KEY) {
     return res.status(500).json({
-      error: `Faltan variables en Vercel: GEMINI=${Boolean(GEMINI_API_KEY)}, GROQ=${Boolean(GROQ_API_KEY)}, URL=${Boolean(SUPABASE_URL)}, KEY=${Boolean(SUPABASE_KEY)}`
+      error: "Falta configurar una clave en el servidor."
     });
   }
 
@@ -27,7 +27,57 @@ export default async function handler(req, res) {
     supaHeaders.Authorization = `Bearer ${SUPABASE_KEY}`;
   }
 
+  const normalizar = (t) =>
+    t
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[¿?¡!.,]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const ultimoUser = history.filter((m) => m.role === "user").slice(-1)[0]?.text || "";
+  const claveCache = (ultimoUser ? `${normalizar(ultimoUser)} >> ${normalizar(message)}` : normalizar(message)).slice(0, 220);
+
   try {
+    // 0. Buscar en caché si es una consulta o paso frecuente (0 tokens)
+    if (history.length <= 4) {
+      try {
+        const cacheResp = await fetch(
+          `${SUPABASE_URL}/rest/v1/cache_chat?clave=eq.${encodeURIComponent(claveCache)}&select=respuesta,opciones,botones&limit=1`,
+          { headers: supaHeaders }
+        );
+        if (cacheResp.ok) {
+          const cacheRows = await cacheResp.json();
+          if (Array.isArray(cacheRows) && cacheRows[0]) {
+            const hit = cacheRows[0];
+            let logId = null;
+            try {
+              const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
+                method: "POST",
+                headers: { ...supaHeaders, Prefer: "return=representation" },
+                body: JSON.stringify({
+                  pregunta: message,
+                  respuesta: hit.respuesta,
+                  tramites_usados: ["cache"],
+                  sin_respuesta: false,
+                }),
+              });
+              const logData = await logResp.json();
+              if (Array.isArray(logData) && logData[0]) logId = logData[0].id;
+            } catch {}
+
+            return res.status(200).json({
+              id: logId,
+              respuesta: hit.respuesta,
+              opciones: Array.isArray(hit.opciones) ? hit.opciones : [],
+              botones: Array.isArray(hit.botones) ? hit.botones : [],
+            });
+          }
+        }
+      } catch {}
+    }
+
     const ultimosMensajes = history
       .filter((m) => m.role === "user")
       .slice(-3)
@@ -50,7 +100,11 @@ export default async function handler(req, res) {
     );
     const embData = await embResp.json();
     if (!embResp.ok || !embData?.embedding?.values) {
-      return res.status(500).json({ error: `Error Embedding (${embResp.status}): ${JSON.stringify(embData)}` });
+      return res.status(200).json({
+        respuesta: "En este momento hay muchas consultas juntas. Esperá unos segundos y volvé a intentarlo, o llamá gratis al 147.",
+        opciones: [],
+        botones: [],
+      });
     }
     const queryEmbedding = embData.embedding.values;
 
@@ -62,7 +116,7 @@ export default async function handler(req, res) {
     });
     const tramites = await searchResp.json();
     if (!searchResp.ok) {
-      return res.status(500).json({ error: `Error Supabase (${searchResp.status}): ${JSON.stringify(tramites)}` });
+      return res.status(500).json({ error: "No se pudo consultar la base de trámites." });
     }
 
     const contexto = (Array.isArray(tramites) ? tramites : [])
@@ -77,7 +131,7 @@ export default async function handler(req, res) {
       .map((m) => `${m.role === "user" ? "Vecino" : "Asistente"}: ${(m.text || "").slice(0, 250)}`)
       .join("\n");
 
-    // 3. Flujo guiado interactivo con Groq + respaldo automático de modelos
+    // 3. Flujo guiado interactivo con Groq + respaldo automático
     const promptSistema = [
       "Sos el asistente virtual ciudadano de la Municipalidad de la Ciudad de Corrientes.",
       "Tu trabajo es guiar al vecino de forma conversacional, clara y amable (voseo argentino) usando EXCLUSIVAMENTE la información de los trámites provistos abajo.",
@@ -141,7 +195,11 @@ export default async function handler(req, res) {
     }
 
     if (!chatResp.ok) {
-      return res.status(500).json({ error: `Error Groq (${chatResp.status}): ${JSON.stringify(chatData)}` });
+      return res.status(200).json({
+        respuesta: "¡Hay muchos vecinos consultando en este exacto momento! Esperá 15 segundos y volvé a tocar Enviar, o llamá gratis al 147.",
+        opciones: [],
+        botones: [],
+      });
     }
 
     const rawText = chatData?.choices?.[0]?.message?.content || "{}";
@@ -156,24 +214,7 @@ export default async function handler(req, res) {
       parsed.respuesta = parsed.respuesta.replace(/sin_respuesta:\s*(true|false)\s*/gi, "").trim();
     }
 
-    // 4. Guardar log para aprendizaje continuo
-    let logId = null;
-    try {
-      const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
-        method: "POST",
-        headers: { ...supaHeaders, Prefer: "return=representation" },
-        body: JSON.stringify({
-          pregunta: message,
-          respuesta: parsed.respuesta || "",
-          tramites_usados: (Array.isArray(tramites) ? tramites : []).map((t) => t.titulo),
-          sin_respuesta: Boolean(parsed.sin_respuesta),
-        }),
-      });
-      const logData = await logResp.json();
-      if (Array.isArray(logData) && logData[0]) logId = logData[0].id;
-    } catch {}
-
-    // 5. Filtrar enlaces rotos (404 / 410) de la web municipal
+    // 4. Filtrar enlaces rotos (404 / 410) de la web municipal
     const botonesBrutos = Array.isArray(parsed.botones) ? parsed.botones.slice(0, 3) : [];
     const botonesValidos = (
       await Promise.all(
@@ -193,13 +234,53 @@ export default async function handler(req, res) {
       )
     ).filter(Boolean);
 
+    const opcionesLimpias = Array.isArray(parsed.opciones) ? parsed.opciones.slice(0, 4) : [];
+    const respuestaFinal = parsed.respuesta || "No pude procesar tu consulta. Probá reformularla.";
+
+    // 5. Guardar en caché si fue una respuesta válida
+    if (!parsed.sin_respuesta && history.length <= 4 && respuestaFinal.length > 20) {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/cache_chat?on_conflict=clave`, {
+          method: "POST",
+          headers: { ...supaHeaders, Prefer: "resolution=merge-duplicates" },
+          body: JSON.stringify({
+            clave: claveCache,
+            respuesta: respuestaFinal,
+            opciones: opcionesLimpias,
+            botones: botonesValidos,
+          }),
+        });
+      } catch {}
+    }
+
+    // 6. Guardar log para aprendizaje continuo
+    let logId = null;
+    try {
+      const logResp = await fetch(`${SUPABASE_URL}/rest/v1/consultas_log`, {
+        method: "POST",
+        headers: { ...supaHeaders, Prefer: "return=representation" },
+        body: JSON.stringify({
+          pregunta: message,
+          respuesta: respuestaFinal,
+          tramites_usados: (Array.isArray(tramites) ? tramites : []).map((t) => t.titulo),
+          sin_respuesta: Boolean(parsed.sin_respuesta),
+        }),
+      });
+      const logData = await logResp.json();
+      if (Array.isArray(logData) && logData[0]) logId = logData[0].id;
+    } catch {}
+
     return res.status(200).json({
       id: logId,
-      respuesta: parsed.respuesta || "No pude procesar tu consulta. Probá reformularla.",
-      opciones: Array.isArray(parsed.opciones) ? parsed.opciones.slice(0, 4) : [],
+      respuesta: respuestaFinal,
+      opciones: opcionesLimpias,
       botones: botonesValidos,
     });
-  } catch (err) {
-    return res.status(500).json({ error: `Error inesperado: ${err.message}` });
+  } catch {
+    return res.status(200).json({
+      respuesta: "Hubo una demora momentánea al conectar. Probá de nuevo en unos segundos.",
+      opciones: [],
+      botones: [],
+    });
   }
 }
