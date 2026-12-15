@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Métricas · Asistente Corrientes</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Inter", system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 20px; }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    p.sub { color: #94a3b8; margin: 0 0 20px; font-size: 0.9rem; }
+    .login { background: #1e293b; padding: 24px; border-radius: 16px; max-width: 380px; margin: 60px auto; }
+    input { width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; margin: 10px 0; font-size: 0.95rem; }
+    button { background: #0d9488; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #0f766e; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: #1e293b; padding: 16px; border-radius: 14px; border: 1px solid #334155; }
+    .card span { font-size: 0.78rem; color: #94a3b8; display: block; }
+    .card strong { font-size: 1.6rem; color: #2dd4bf; }
+    .section { background: #1e293b; padding: 18px; border-radius: 14px; border: 1px solid #334155; margin-bottom: 16px; }
+    .section h2 { margin: 0 0 12px; font-size: 1rem; color: #e2e8f0; }
+    .item { padding: 9px 0; border-bottom: 1px solid #334155; font-size: 0.88rem; display: flex; justify-content: space-between; gap: 10px; }
+    .item:last-child { border-bottom: none; }
+    .badge { font-size: 0.74rem; padding: 2px 8px; border-radius: 999px; background: #334155; white-space: nowrap; }
+    .bad { background: #7f1d1d; color: #fecaca; }
+    .good { background: #064e3b; color: #a7f3d0; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div class="login" id="loginBox">
+      <h1>Panel de Métricas</h1>
+      <p class="sub">Ingresá tu contraseña de administrador</p>
+      <form id="loginForm">
+        <input id="pass" type="password" placeholder="Contraseña" required />
+        <button type="submit" style="width:100%">Entrar</button>
+      </form>
+      <p id="err" style="color:#f87171;font-size:0.85rem;margin:8px 0 0;"></p>
+    </div>
+
+    <div id="dash" style="display:none">
+      <div class="top-bar">
+        <div>
+          <h1>Estadísticas · Asistente Corrientes</h1>
+          <p class="sub">Resumen en tiempo real de los últimos 200 mensajes</p>
+        </div>
+        <button onclick="cargar()" type="button">🔄 Actualizar</button>
+      </div>
+
+      <div class="grid" id="kpis"></div>
+      <div class="section"><h2>🔥 Trámites más consultados</h2><div id="top"></div></div>
+      <div class="section"><h2>⚠️ Para revisar (sin respuesta o 👎)</h2><div id="mejorar"></div></div>
+      <div class="section"><h2>💬 Últimas consultas</h2><div id="recientes"></div></div>
+    </div>
+  </div>
+
+  <script>
+    let pwd = sessionStorage.getItem("admin_pwd") || "";
+
+    async function cargar(nuevaPass) {
+      if (nuevaPass) pwd = nuevaPass;
+      const resp = await fetch("/api/stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: pwd }),
+      });
+      if (!resp.ok) {
+        document.getElementById("err").textContent = "Contraseña incorrecta";
+        sessionStorage.removeItem("admin_pwd");
+        return;
+      }
+      sessionStorage.setItem("admin_pwd", pwd);
+      const data = await resp.json();
+      document.getElementById("loginBox").style.display = "none";
+      document.getElementById("dash").style.display = "block";
+
+      const r = data.resumen;
+      document.getElementById("kpis").innerHTML = `
+        <div class="card"><span>Consultas hoy</span><strong>${r.hoy}</strong></div>
+        <div class="card"><span>Últimas registradas</span><strong>${r.total}</strong></div>
+        <div class="card"><span>Útiles (👍 / 👎)</span><strong>${r.likes} / ${r.dislikes}</strong></div>
+        <div class="card"><span>Sin respuesta</span><strong>${r.sinRespuesta}</strong></div>
+      `;
+
+      document.getElementById("top").innerHTML = data.topTramites.length
+        ? data.topTramites.map(t => `<div class="item"><span>${t.nombre}</span><span class="badge">${t.cantidad}</span></div>`).join("")
+        : "<p class='sub'>Todavía no hay datos.</p>";
+
+      document.getElementById("mejorar").innerHTML = data.paraMejorar.length
+        ? data.paraMejorar.map(m => `<div class="item"><span>${m.pregunta}</span><span class="badge bad">${m.sin_respuesta ? "Sin dato" : "👎"}</span></div>`).join("")
+        : "<p class='sub'>¡Ninguna consulta fallida por ahora!</p>";
+
+      document.getElementById("recientes").innerHTML = data.recientes
+        .map(m => `<div class="item"><span>${m.pregunta}</span><span class="badge ${m.feedback === 'up' ? 'good' : m.feedback === 'down' ? 'bad' : ''}">${m.feedback === 'up' ? '👍' : m.feedback === 'down' ? '👎' : '—'}</span></div>`)
+        .join("");
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      cargar(document.getElementById("pass").value);
+    });
+
+    if (pwd) cargar();
+  </script>
+</body>
+</html>
