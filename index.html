@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Guía de Trámites · Ciudad de Corrientes</title>
+  <meta name="description" content="Asistente ciudadano con IA para consultar requisitos, pasos y turnos de trámites en la Municipalidad de Corrientes." />
+  <meta property="og:title" content="Guía de Trámites con IA · Corrientes" />
+  <meta property="og:description" content="Preguntá por cualquier trámite municipal y recibí los requisitos, el paso a paso y el botón directo al turno." />
+  <meta property="og:type" content="website" />
   <style>
     :root {
       --primary: #0f766e;
@@ -26,7 +30,6 @@
       background: #051614;
     }
 
-    /* Fondo animado con 6 fotos de Corrientes y Esteros del Iberá */
     .bg-slider {
       position: fixed;
       inset: 0;
@@ -119,12 +122,14 @@
       to   { opacity: 1; transform: translateY(0); }
     }
 
-    .stage.chat-open .hero {
+    .stage.chat-open .hero,
+    .stage.chat-open .quick-chips {
       opacity: 0;
       height: 0;
       margin: 0;
+      padding: 0;
       overflow: hidden;
-      transform: translateY(-12px);
+      pointer-events: none;
     }
 
     .app {
@@ -143,7 +148,7 @@
     }
 
     .stage.chat-open .app {
-      height: min(84dvh, 760px);
+      height: min(82dvh, 740px);
       background: var(--glass-bg);
       border-color: rgba(255, 255, 255, 0.65);
       border-radius: 24px;
@@ -380,12 +385,8 @@
       font-weight: 400;
     }
 
-    .stage.chat-open input {
-      color: var(--text-main);
-    }
-    .stage.chat-open input::placeholder {
-      color: #94a3b8;
-    }
+    .stage.chat-open input { color: var(--text-main); }
+    .stage.chat-open input::placeholder { color: #94a3b8; }
 
     button.send {
       width: 46px;
@@ -407,6 +408,32 @@
       transform: scale(1.06);
     }
     button.send:disabled { opacity: 0.5; cursor: default; }
+
+    /* Chips de prueba rápida debajo de la barrita inicial */
+    .quick-chips {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.35s ease;
+      animation: fadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .quick-chip {
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(15, 118, 110, 0.38);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .quick-chip:hover {
+      background: rgba(16, 185, 129, 0.65);
+      transform: translateY(-2px);
+    }
 
     .footer-links {
       margin-top: 16px;
@@ -433,9 +460,16 @@
       transform: translateY(-2px);
     }
 
+    .disclaimer {
+      margin-top: 10px;
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.62);
+      text-align: center;
+    }
+
     @media (max-width: 640px) {
       body { padding: 12px; }
-      .stage.chat-open .app { height: 88dvh; border-radius: 20px; }
+      .stage.chat-open .app { height: 84dvh; border-radius: 20px; }
     }
   </style>
 </head>
@@ -483,11 +517,22 @@
       </form>
     </div>
 
+    <div class="quick-chips">
+      <button class="quick-chip" type="button" data-q="¿Cómo renuevo la licencia de conducir?">🚗 Renovar licencia</button>
+      <button class="quick-chip" type="button" data-q="Quiero abrir un local">🏪 Abrir un local</button>
+      <button class="quick-chip" type="button" data-q="¿Cómo pido un libre deuda automotor?">📄 Libre deuda automotor</button>
+      <button class="quick-chip" type="button" data-q="¿Cómo saco el carnet de manipulación de alimentos?">🍔 Carnet de alimentos</button>
+    </div>
+
     <div class="footer-links">
       <a class="pill" href="https://ciudaddecorrientes.gov.ar/" target="_blank" rel="noopener noreferrer">🌐 ciudaddecorrientes.gov.ar</a>
       <a class="pill" href="tel:147">📞 147 (24 hs gratis)</a>
       <a class="pill" href="tel:080055556864">📞 0800-5555-6864</a>
       <a class="pill" href="https://wa.me/5493794341768" target="_blank" rel="noopener noreferrer">💬 MuniBot 379 434-1768</a>
+    </div>
+
+    <div class="disclaimer">
+      Herramienta ciudadana independiente · Información tomada de ciudaddecorrientes.gov.ar
     </div>
   </div>
 
@@ -652,9 +697,9 @@
         const respuesta = data.respuesta || data.error || "Ocurrió un error.";
         addMsg("bot", respuesta, data.botones || [], data.id, data.opciones || []);
         history.push({ role: "user", text: texto }, { role: "model", text: respuesta });
-      } catch (e) {
+      } catch {
         esperando.remove();
-        addMsg("bot", `No pude conectarme (${e.message || "error de red"}). Probá de nuevo.`);
+        addMsg("bot", "Hubo una demora momentánea al conectar. Probá de nuevo en unos segundos.");
       } finally {
         sendBtn.disabled = false;
         input.focus();
@@ -665,6 +710,10 @@
       e.preventDefault();
       const texto = input.value.trim();
       if (texto) enviar(texto);
+    });
+
+    document.querySelectorAll(".quick-chip").forEach((chip) => {
+      chip.addEventListener("click", () => enviar(chip.dataset.q));
     });
 
     resetBtn.addEventListener("click", () => {
