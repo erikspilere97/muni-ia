@@ -338,8 +338,9 @@
 
     .fb {
       display: flex;
-      gap: 8px;
-      margin-top: 10px;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 11px;
       align-items: center;
       font-size: 0.76rem;
       color: #64748b;
@@ -350,11 +351,24 @@
       border-radius: 8px;
       padding: 3px 9px;
       cursor: pointer;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       transition: transform 0.15s ease;
     }
-    .fb button:hover:not(:disabled) { transform: scale(1.12); }
+    .fb button:hover:not(:disabled) { transform: scale(1.06); }
     .fb button.active { background: #ccfbf1; border-color: var(--primary); }
+    .share-btn { margin-left: auto; }
+    .fb a.wa-btn {
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      color: #15803d;
+      border-radius: 8px;
+      padding: 3px 9px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.15s ease;
+    }
+    .fb a.wa-btn:hover { transform: scale(1.05); }
 
     form {
       display: flex;
@@ -409,7 +423,6 @@
     }
     button.send:disabled { opacity: 0.5; cursor: default; }
 
-    /* Chips de prueba rápida debajo de la barrita inicial */
     .quick-chips {
       margin-top: 14px;
       display: flex;
@@ -640,27 +653,50 @@
         div.appendChild(actions);
       }
 
-      if (role === "bot" && logId) {
+      if (role === "bot" && text.length > 40) {
         const fb = document.createElement("div");
         fb.className = "fb";
-        fb.innerHTML = `<span>¿Te sirvió?</span>`;
-        const up = document.createElement("button");
-        up.textContent = "👍";
-        const down = document.createElement("button");
-        down.textContent = "👎";
-        const sendFb = async (val, btn) => {
-          up.disabled = down.disabled = true;
-          btn.classList.add("active");
-          await fetch("/api/feedback", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: logId, feedback: val }),
-          });
+
+        if (logId) {
+          fb.innerHTML = `<span>¿Te sirvió?</span>`;
+          const up = document.createElement("button");
+          up.textContent = "👍";
+          const down = document.createElement("button");
+          down.textContent = "👎";
+          const sendFb = async (val, btn) => {
+            up.disabled = down.disabled = true;
+            btn.classList.add("active");
+            await fetch("/api/feedback", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: logId, feedback: val }),
+            });
+          };
+          up.onclick = () => sendFb("up", up);
+          down.onclick = () => sendFb("down", down);
+          fb.appendChild(up);
+          fb.appendChild(down);
+        }
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "share-btn";
+        copyBtn.textContent = "📋 Copiar";
+        copyBtn.onclick = async () => {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = "✓ Copiado";
+          setTimeout(() => (copyBtn.textContent = "📋 Copiar"), 1800);
         };
-        up.onclick = () => sendFb("up", up);
-        down.onclick = () => sendFb("down", down);
-        fb.appendChild(up);
-        fb.appendChild(down);
+        fb.appendChild(copyBtn);
+
+        const wa = document.createElement("a");
+        wa.className = "wa-btn";
+        wa.target = "_blank";
+        wa.rel = "noopener noreferrer";
+        wa.textContent = "📲 WhatsApp";
+        wa.href = `https://wa.me/?text=${encodeURIComponent(text + "\n\nConsultá más trámites acá: " + window.location.href)}`;
+        fb.appendChild(wa);
+
         div.appendChild(fb);
       }
 
